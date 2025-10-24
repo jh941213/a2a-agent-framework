@@ -1,0 +1,155 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: ktds-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - ktds-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  registry:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ktds-registry
+    command: ["python", "-m", "uvicorn", "src.services.registry:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "8080:8080"
+    networks:
+      - ktds-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    labels:
+      com.ktds.service: "registry"
+      com.ktds.version: "2.0.0"
+
+  data-analyst:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ktds-data-analyst
+    command: ["python", "-m", "uvicorn", "src.services.data_analyst:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    networks:
+      - ktds-network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    labels:
+      com.ktds.service: "data-analyst"
+      com.ktds.agent: "true"
+
+  business-advisor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ktds-business-advisor
+    command: ["python", "-m", "uvicorn", "src.services.business_advisor:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "8002:8002"
+    networks:
+      - ktds-network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    labels:
+      com.ktds.service: "business-advisor"
+      com.ktds.agent: "true"
+
+  technical-expert:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ktds-technical-expert
+    command: ["python", "-m", "uvicorn", "src.services.technical_expert:app", "--host", "0.0.0.0", "--port", "8003"]
+    ports:
+      - "8003:8003"
+    networks:
+      - ktds-network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    labels:
+      com.ktds.service: "technical-expert"
+      com.ktds.agent: "true"
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ktds-orchestrator
+    command: ["python", "-m", "uvicorn", "src.services.orchestrator:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    networks:
+      - ktds-network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+      data-analyst:
+        condition: service_healthy
+      business-advisor:
+        condition: service_healthy
+      technical-expert:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    labels:
+      com.ktds.service: "orchestrator"
+      com.ktds.version: "2.0.0"
+
+networks:
+  ktds-network:
+    driver: bridge
+    labels:
+      com.ktds.network: "main"

@@ -1,0 +1,209 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=agent_gateway
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  registry:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: registry
+    command: ["python", "-m", "uvicorn", "src.services.registry:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "8080:8080"
+    networks:
+      - network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  data-analyst:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: data-analyst
+    command: ["python", "-m", "uvicorn", "src.services.data_analyst:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    networks:
+      - network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - REGISTRY_URL=http://registry:8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  business-advisor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: business-advisor
+    command: ["python", "-m", "uvicorn", "src.services.business_advisor:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "8002:8002"
+    networks:
+      - network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - REGISTRY_URL=http://registry:8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  technical-expert:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: technical-expert
+    command: ["python", "-m", "uvicorn", "src.services.technical_expert:app", "--host", "0.0.0.0", "--port", "8003"]
+    ports:
+      - "8003:8003"
+    networks:
+      - network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - REGISTRY_URL=http://registry:8080
+      - TAVILY_API_KEY=${TAVILY_API_KEY}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orchestrator
+    command: ["python", "-m", "uvicorn", "src.services.orchestrator:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    networks:
+      - network
+    depends_on:
+      redis:
+        condition: service_healthy
+      registry:
+        condition: service_healthy
+      data-analyst:
+        condition: service_healthy
+      business-advisor:
+        condition: service_healthy
+      technical-expert:
+        condition: service_healthy
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - REGISTRY_URL=http://registry:8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    command: ["python", "-m", "uvicorn", "src.services.api_gateway:app", "--host", "0.0.0.0", "--port", "8100"]
+    ports:
+      - "8100:8100"
+    networks:
+      - network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/agent_gateway
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  tool-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tool-gateway
+    command: ["python", "-m", "uvicorn", "src.services.tool_gateway:app", "--host", "0.0.0.0", "--port", "8200"]
+    ports:
+      - "8200:8200"
+    networks:
+      - network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/agent_gateway
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  network:
+    driver: bridge
+
+volumes:
+  postgres_data:
