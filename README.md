@@ -9,7 +9,7 @@
 - **Authorization**: Role-Based Access Control (RBAC)
 - **A2A Protocol**: Google Agent-to-Agent (v0.2.5)
 - **Agent Framework**: Microsoft Agent Framework
-- **LLM**: Azure OpenAI (GPT-4)
+- **LLM**: Azure OpenAI (GPT-4.1)
 - **Web Framework**: FastAPI
 - **Database**: PostgreSQL 16
 - **State Store**: Redis 7
@@ -122,7 +122,7 @@ Create `.env` file:
 # Azure OpenAI
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
 AZURE_OPENAI_API_KEY=your-api-key
-AZURE_OPENAI_DEPLOYMENT=gpt-4
+AZURE_OPENAI_DEPLOYMENT=gpt-4.1
 AZURE_OPENAI_API_VERSION=2024-12-01-preview
 
 # Redis
@@ -475,7 +475,7 @@ deploy:
 | Orchestration | **Docker Compose** | Multi-container management |
 | API Framework | **FastAPI** | High-performance async web framework |
 | AI Agent | **Microsoft Agent Framework** | Agent creation and LLM integration |
-| LLM Backend | **Azure OpenAI** | GPT-4 model |
+| LLM Backend | **Azure OpenAI** | GPT-4.1 model |
 | Language | **Python 3.12** | Modern Python |
 | Package Manager | **uv** | Fast package manager |
 | MCP Servers | **Tavily, Context7** | Web search and documentation |
